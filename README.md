@@ -20,6 +20,7 @@ Start with the document that matches the work being performed:
 - `documentation/page-runtime/RUNTIME_OWNERSHIP_MATRIX.md` — lifecycle
   ownership and dependencies.
 - `documentation/page-runtime/TODO.md` — durable deferred/follow-up work.
+- `documentation/KNOWN_BUGS.md` — intake log for observed bugs awaiting triage.
 - `SAGECELL.md` — Xronos-to-SageCell proxy, service selection, caching, and
   current standalone SageCell workflow.
 - `public/branding/README.md` — institutional branding asset organization.

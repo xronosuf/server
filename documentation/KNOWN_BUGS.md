@@ -23,7 +23,27 @@ This is the durable intake log for bugs, regressions, unexpected behavior, and p
 
 ## Open reports
 
-_None recorded yet. The next ID is `XR-BUG-0001`._
+### XR-BUG-0001 — Inline wordchoice dropdown options extend beyond the right viewport edge
+
+- **First reported:** 2026-11-27
+- **Status:** Reported
+- **Severity / impact:** Usability issue; some answer options can become unreadable or difficult to select.
+- **Observed in:** Online MAC1140 textbook, inline `wordchoice` multiple-choice dropdown. Exact activity, browser, viewport width, and deployment not yet known.
+- **Expected behavior:** Preserve the compact fixed-width collapsed dropdown when it fits and its longest option can be displayed within the available horizontal space. If opening the dropdown at its inline position would extend past the right viewport edge, move the entire dropdown to the next line when that would allow the options to fit. This should work before the first selection, and account for changes in available width (e.g. browser resizing).
+- **Actual behavior:** The compact collapsed box can fit at the far right of a text line even though the longer options cannot fit there. Opening it causes options to extend beyond the right edge of the browser window and become unreadable. Selecting an option replaces the compact box with the selected answer; this can cause the control to wrap onto the next line. If the answer is incorrect and the control remains selectable, reopening the menu from that new position works normally.
+- **Steps to reproduce (reported scenario):**
+  1. Find or author an inline `wordchoice` with at least one option substantially wider than the collapsed control.
+  2. Adjust the browser width or surrounding text so the collapsed control appears near the right edge of the line/viewport, with enough room for the collapsed box but not the widest option.
+  3. Open the dropdown before selecting any answer; observe the options overflowing the right edge.
+  4. Select an option long enough to cause the control to wrap onto the next line. If the selected answer is incorrect and the control remains interactive, reopen it and observe that the options are now readable when sufficient space is available.
+- **Frequency / conditions:** Reported when the dropdown is near the right edge and its options are longer than the remaining horizontal space. Frequency and browser-specific behavior not yet verified.
+- **Evidence:** User observation during manual MAC1140 textbook review. No specific activity URL or screenshot supplied yet.
+- **Suspected subsystem / cause:** Browser-side wordchoice layout/menu positioning; underlying implementation not inspected. The collapsed control's width apparently does not account for the expanded menu's required width when wrapping inline content.
+- **Workaround:** Reported incidental recovery after selecting a sufficiently long incorrect answer that wraps the control onto the next line. Resizing the browser may also change placement, but has not been verified.
+- **Acceptance criteria / scope:** Measure or otherwise account for the longest rendered option (including any menu padding) when deciding whether to wrap the compact control; do not globally widen the collapsed control. Verify that an initial open and a subsequent open remain readable at normal inline positions and near the right edge, including after viewport resizing. An option that cannot fit even on an otherwise empty line is considered an authoring limitation for this report; no server-side fix for inherently oversized content is requested.
+- **Related tracking / commits:** No matching wordchoice/viewport-overflow item found in the existing shared future-work backlog.
+
+_Next unused ID: `XR-BUG-0002`._
 
 ## Report template
 

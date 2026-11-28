@@ -65,7 +65,53 @@ Prefer a localized wordchoice layout enhancement, not changes to global Bootstra
 
 Suggested regression coverage: narrow and wide viewports, an option longer than the remaining line space but fitting on a fresh line, short options where the 10rem menu minimum dominates, several controls in one line, wrap removal after enlargement, a control already at line start, a menu wider than the available full line, rendered mathematical options and late font/MathJax layout, hidden/revealed content, restored incorrect and correct selections, reset/Another where applicable, and mouse/keyboard/touch opening. Check that menu geometry fits whenever feasible, that normal buttons do not expand, and that answer state/attempts remain unchanged. Unit-test the fit decision and idempotence where useful; real-browser layout tests are essential because existing `test/bootstrap-ui.js` uses stub elements rather than actual layout. Exact reported page/browser still unknown.
 
-_Next unused ID: `XR-BUG-0002`._
+### XR-BUG-0002 — Online LaTeX tabular tables unnecessarily fill the available text width
+
+- **First reported:** 2026-11-28
+- **Status:** Reported
+- **Type / severity:** Presentation and responsive-layout improvement, rather than a confirmed functional defect; unnecessarily stretched tables diverge from ordinary LaTeX PDF tabular sizing and may be harder to read.
+- **Observed in:** Online MAC1140 textbook, LaTeX `tabular` environment. Exact activity, browser, and deployment not yet known.
+- **Expected behavior:** Ordinary tabular tables should use their natural content/column-specification width when that fits, rather than automatically stretching to the full text area. Tables that need more room should be constrained to the locally available text width wherever feasible, adapting to changes in the activity pane/browser width. Avoid reproducing PDF's undesirable off-page overflow behavior.
+- **Actual behavior:** Online tabular tables are reported to occupy the full width of the browser's activity text section regardless of how little space their contents require.
+- **Steps to reproduce (reported scenario):** Publish a short ordinary LaTeX tabular, e.g. two narrow columns with short text or small numbers. Compare its natural width in the PDF with its online width inside a wide activity text area. Resize the activity pane/browser and inspect both compact and content-heavy tables.
+- **Frequency / conditions:** Reported as the default online behavior; exact generated markup and any author-defined width overrides not yet checked against a specific published activity.
+- **Evidence:** User observation during manual textbook review; static stylesheet evidence below.
+- **Suspected subsystem / cause:** Server-side SCSS/compiled browser CSS. `table.tabular` explicitly extends Bootstrap's full-width `.table` class.
+- **Workaround:** None requested or verified.
+- **Related tracking / commits:** No matching tabular sizing entry found in the shared future-work backlog.
+
+#### Source investigation — 2026-11-28
+
+Static review of server revision [`67f3ccd`](https://github.com/xronosuf/server/tree/67f3ccd45ebdd07eb4e41ace4996d9cafb1581f4). No live browser reproduction or implementation change was performed.
+
+- [`public/stylesheets/tabular.scss`, lines 1–3](https://github.com/xronosuf/server/blob/67f3ccd45ebdd07eb4e41ace4996d9cafb1581f4/public/stylesheets/tabular.scss#L1-L3) defines `table.tabular { @extend .table; }`. The remaining rules suppress the default top cell border, implement authored horizontal-line styling via `tr.hline`, and set data-cell padding to zero. Retain these unrelated presentation rules.
+- [`base.scss`](https://github.com/xronosuf/server/blob/67f3ccd45ebdd07eb4e41ace4996d9cafb1581f4/public/stylesheets/base.scss#L134) imports tabular styling after Bootstrap. [Compiled `base.css`, lines 3560–3564](https://github.com/xronosuf/server/blob/67f3ccd45ebdd07eb4e41ace4996d9cafb1581f4/public/stylesheets/base.css#L3560-L3564) contains `.table, table.tabular { width: 100%; max-width: 100%; margin-bottom: 1rem; }`. This is direct evidence of the full-width default. Do not change Bootstrap's global `.table` rule; ordinary gradebook/instructor/UI tables may depend on it.
+- [`grid.scss`, lines 164–177](https://github.com/xronosuf/server/blob/67f3ccd45ebdd07eb4e41ace4996d9cafb1581f4/public/stylesheets/grid.scss#L164-L177) defines the activity pane with its own width, max-width, and padding. [Lines 639–691](https://github.com/xronosuf/server/blob/67f3ccd45ebdd07eb4e41ace4996d9cafb1581f4/public/stylesheets/grid.scss#L639-L691) define a contained two-pane layout including horizontal clipping on the activity pane. The relevant constraint is the local containing text area's width, not `100vw`; simply letting a wide table overflow may hide content.
+- [`activity.scss`, lines 1–4](https://github.com/xronosuf/server/blob/67f3ccd45ebdd07eb4e41ace4996d9cafb1581f4/public/stylesheets/activity.scss#L1-L4) uses `text-align: center` for TeX4ht's `.center` class. A naturally sized block-level table is not necessarily centered by a parent's text-align alone. Check actual generated markup and preserve intentional author alignment; do not assume every table should be centered.
+
+#### Proposed solution path (nonbinding; not an approved implementation)
+
+Start with the smallest scoped CSS correction in `public/stylesheets/tabular.scss`:
+
+```scss
+table.tabular {
+    @extend .table;
+    width: auto;
+    max-width: 100%;
+}
+```
+
+The explicit width override should win over the inherited Bootstrap width. The automatic HTML table layout algorithm normally uses intrinsic content/column sizing and shrinks to available space when possible. Keep `table-layout: auto` (the default unless author styling overrides it); do not force equal columns, resize all tables, or replace table display with block/flex/grid. Keep existing border, horizontal-rule, cell padding, and semantic table behavior. Preserve intentional author-specified dimensions and placement; inspect actual TeX4ht markup and any course-specific styles before finalizing cascade behavior. The CSS-only change should be prototyped first.
+
+**Important limitation:** CSS table layout cannot always shrink below its minimum intrinsic width. `max-width: 100%` alone is not a reliable hard cap when cells contain unbreakable mathematics, images, explicit widths, or numerous columns. Wrappable prose should be allowed to wrap normally, honoring authored column specs. Avoid globally applying aggressive word-breaking, scaling mathematics, hiding overflow, or changing cell content semantics to enforce the cap.
+
+If real-browser tests show oversized tables still escape the containing area, evaluate a narrowly scoped responsive wrapper around published `table.tabular` elements (not a global table rule). A wrapper with `max-width: 100%; overflow-x: auto;` can keep the displayed area within the text width while allowing the minimum-width table to be scrolled locally. Prefer a markup solution if the publishing layer already has a suitable wrapper, otherwise consider an idempotent localized browser enhancement that moves the existing table without cloning it. Only use the overflow behavior as necessary; do not create a visible scrollbar for a fitting table. Preserve keyboard access and accessible table semantics, author-requested centering, nested tables, inline tabular positioning where supported, and interactive controls. Check that overflow containers do not clip wordchoice dropdowns or other overlays (related XR-BUG-0001), and avoid introducing runtime coordinator dependencies. The exact wrapper placement and alignment rules depend on generated markup and should be decided after testing.
+
+Suggested regression coverage: compact numeric/text tables at desktop widths; many-column and long-prose tables at phone widths and with a TOC/sidebar; unbreakable mathematics or graphics that exceed the available width (no page-wide horizontal overflow or inaccessible clipped cells); explicit p-column widths, column alignment, multicolumn cells, horizontal/vertical rules, nested and centered tables; author CSS overrides; interactive content in cells; and unrelated Bootstrap UI tables unchanged. Include isolated activity and contained xourse layouts, resizing, and post-MathJax rendering. Use real-browser computed widths/scroll measurements with representative published fixtures, not just a stylesheet string test.
+
+Implementation boundary: likely only `public/stylesheets/tabular.scss` and regenerated tracked `public/stylesheets/base.css` for the initial fix. [`gulpfile.js`, lines 141–146](https://github.com/xronosuf/server/blob/67f3ccd45ebdd07eb4e41ace4996d9cafb1581f4/gulpfile.js#L141-L146) compiles SCSS; [`views/layouts/main.pug`, line 27](https://github.com/xronosuf/server/blob/67f3ccd45ebdd07eb4e41ace4996d9cafb1581f4/views/layouts/main.pug#L27) serves base.css. Rebuild with `npm run build:css` in the appropriate development environment, review the compiled diff, and validate the simple fix before adding any wrapper or publication changes. No PDF/LaTeX change is proposed.
+
+_Next unused ID: `XR-BUG-0003`._
 
 ## Report template
 
